@@ -1,0 +1,17 @@
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/
+chroma_db/
+*.db
+*.sqlite
+*.sqlite3
+data/uploads/
+data/processed/
+logs/
+*.log
+models/
