@@ -1,0 +1,13 @@
+ABC Corporation IT Security Policy
+
+Passwords
+All passwords must be at least 12 characters long and include letters, numbers and symbols. Passwords must be changed every 90 days. Password reuse across work and personal accounts is prohibited.
+
+Multi-Factor Authentication
+Multi-factor authentication (MFA) is mandatory for email, the VPN and all cloud systems.
+
+Lost or Stolen Devices
+A lost or stolen laptop or phone must be reported to the IT Helpdesk within 24 hours. The device will be remotely wiped. Contact helpdesk@abc-corp.example or call extension 5555.
+
+Software
+Only software from the approved catalogue may be installed on company laptops. Requests for new software go through the IT Service Portal.
