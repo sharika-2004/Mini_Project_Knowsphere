@@ -1,4 +1,5 @@
 ﻿import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -94,11 +95,37 @@ def _load_docx(path: Path) -> list[Section]:
     return sections
 
 
+def _looks_like_heading(line: str) -> bool:
+    line = line.strip()
+    return 0 < len(line) <= 70 and not line.endswith((".", "!", "?", ":", ",", ";"))
+
+
 def _load_text(path: Path) -> list[Section]:
     text = path.read_text(encoding="utf-8", errors="ignore").strip()
-    if not text:
-        return []
-    return [Section(text, path.name, 0, path.stem, "text")]
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", text) if block.strip()]
+    sections = []
+    heading = path.stem
+    buffer: list[str] = []
+
+    def flush():
+        body = "\n".join(buffer).strip()
+        if body:
+            sections.append(Section(body, path.name, 0, heading, "text"))
+        buffer.clear()
+
+    for block in blocks:
+        lines = block.split("\n")
+        first = lines[0].strip()
+        if _looks_like_heading(first) and (len(lines) > 1 or len(blocks) > 1):
+            flush()
+            heading = first.lstrip("# ").strip()
+            rest = "\n".join(lines[1:]).strip()
+            if rest:
+                buffer.append(rest)
+        else:
+            buffer.append(block)
+    flush()
+    return sections
 
 
 def _dataframe_sections(df: pd.DataFrame, table_name: str, source: str) -> list[Section]:
