@@ -1,0 +1,18 @@
+﻿import sys
+
+from app.rag.pipeline import ask
+
+args = sys.argv[1:]
+options = {}
+while args and args[0].startswith("--"):
+    key, _, value = args.pop(0)[2:].partition("=")
+    options[key] = value
+
+result = ask(" ".join(args), model=options.get("model"), prompt_version=options.get("prompt"))
+print(result.text)
+print()
+for c in result.citations:
+    print(f"[{c.number}] {c.source} | {c.section} | score {c.score:.2f}")
+print()
+print("answered:", result.answered, "| model:", result.model, "| prompt:", result.prompt_version)
+print({k: round(v, 2) for k, v in result.timings.items()}, "tokens:", result.prompt_tokens, "->", result.output_tokens)

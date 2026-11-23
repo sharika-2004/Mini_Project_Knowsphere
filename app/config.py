@@ -24,5 +24,8 @@ class Settings(BaseSettings):
     top_k: int = 20
     final_k: int = 5
 
+    prompt_version: str = "v1"
+    min_relevance: float = 0.5
+
 
 settings = Settings()
