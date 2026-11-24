@@ -1,0 +1,10 @@
+{
+  "roles": {
+    "employee": ["public"],
+    "hr": ["public", "restricted"]
+  },
+  "default_level": "public",
+  "documents": {
+    "salary_bands.txt": "restricted"
+  }
+}

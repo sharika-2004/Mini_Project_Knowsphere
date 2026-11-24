@@ -8,7 +8,12 @@ while args and args[0].startswith("--"):
     key, _, value = args.pop(0)[2:].partition("=")
     options[key] = value
 
-result = ask(" ".join(args), model=options.get("model"), prompt_version=options.get("prompt"))
+result = ask(
+    " ".join(args),
+    model=options.get("model"),
+    prompt_version=options.get("prompt"),
+    role=options.get("role", "employee"),
+)
 print(result.text)
 print()
 for c in result.citations:
@@ -16,5 +21,9 @@ for c in result.citations:
 if result.superseded:
     print("older versions ignored:", ", ".join(result.superseded))
 print()
+print("evidence:", result.evidence)
+for issue in result.issues:
+    print("  issue:", issue)
+print("guard:", result.guard)
 print("answered:", result.answered, "| model:", result.model, "| prompt:", result.prompt_version)
 print({k: round(v, 2) for k, v in result.timings.items()}, "tokens:", result.prompt_tokens, "->", result.output_tokens)

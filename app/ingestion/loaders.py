@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -101,7 +101,7 @@ def _looks_like_heading(line: str) -> bool:
 
 
 def _load_text(path: Path) -> list[Section]:
-    text = path.read_text(encoding="utf-8", errors="ignore").strip()
+    text = path.read_text(encoding="utf-8-sig", errors="ignore").strip()
     blocks = [block.strip() for block in re.split(r"\n\s*\n", text) if block.strip()]
     sections = []
     heading = path.stem

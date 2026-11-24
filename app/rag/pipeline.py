@@ -1,14 +1,18 @@
-﻿import re
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
+from app.guardrails.access import filter_hits
+from app.guardrails.injection import is_injection, sanitize
+from app.guardrails.verify import evidence_level, verify
 from app.llm.client import generate
 from app.retrieval.hybrid import retrieve
 from app.retrieval.versioning import apply_version_policy
 
 NO_ANSWER = "I couldn't find this in the documents."
+BLOCKED = "I can't help with that request."
 
 
 @dataclass
@@ -34,10 +38,13 @@ class Answer:
     prompt_tokens: int = 0
     output_tokens: int = 0
     superseded: list[str] = field(default_factory=list)
+    evidence: str = "insufficient"
+    issues: list[str] = field(default_factory=list)
+    guard: dict = field(default_factory=dict)
 
 
 def load_prompt(version: str) -> str:
-    return Path("prompts", f"{version}.txt").read_text(encoding="utf-8").strip()
+    return Path("prompts", f"{version}.txt").read_text(encoding="utf-8-sig").strip()
 
 
 def build_context(hits: list[dict]) -> str:
@@ -70,43 +77,81 @@ def is_refusal(text: str) -> bool:
     return text.replace("\u2019", "'").lower().startswith("i couldn't find")
 
 
-def ask(question: str, model: str | None = None, prompt_version: str | None = None) -> Answer:
+def _refusal(question, text, version, model, started, retrieval_s, guard, superseded=None) -> Answer:
+    return Answer(
+        question=question,
+        text=text,
+        answered=False,
+        citations=[],
+        retrieved=[],
+        prompt_version=version,
+        model=model,
+        timings={
+            "retrieval_s": retrieval_s,
+            "generation_s": 0.0,
+            "total_s": time.perf_counter() - started,
+        },
+        superseded=superseded or [],
+        evidence="insufficient",
+        guard=guard,
+    )
+
+
+def ask(
+    question: str,
+    model: str | None = None,
+    prompt_version: str | None = None,
+    role: str = "employee",
+) -> Answer:
     started = time.perf_counter()
     version = prompt_version or settings.prompt_version
     used_model = model or settings.ollama_model
+    guard = {"role": role, "input_blocked": False, "withheld_for_access": 0, "sanitized_sentences": 0}
+
+    if len(question) > 1000 or is_injection(question):
+        guard["input_blocked"] = True
+        return _refusal(question, BLOCKED, version, used_model, started, 0.0, guard)
 
     ranked = [hit for hit in retrieve(question) if hit["rerank_score"] >= settings.min_rerank]
+    ranked, guard["withheld_for_access"] = filter_hits(ranked, role)
     hits, superseded = apply_version_policy(ranked, question)
-    hits = hits[: settings.final_k]
+
+    cleaned = []
+    for hit in hits[: settings.final_k]:
+        text, removed = sanitize(hit["text"])
+        guard["sanitized_sentences"] += removed
+        if text:
+            cleaned.append({**hit, "text": text})
+    hits = cleaned
     retrieval_s = time.perf_counter() - started
 
     if not hits:
-        return Answer(
-            question=question,
-            text=NO_ANSWER,
-            answered=False,
-            citations=[],
-            retrieved=[],
-            prompt_version=version,
-            model=used_model,
-            timings={"retrieval_s": retrieval_s, "generation_s": 0.0, "total_s": retrieval_s},
-            superseded=superseded,
-        )
+        return _refusal(question, NO_ANSWER, version, used_model, started, retrieval_s, guard, superseded)
 
     prompt = f"Context:\n{build_context(hits)}\n\nQuestion: {question}"
     response = generate(prompt, system=load_prompt(version), model=model)
-    total_s = time.perf_counter() - started
+
+    answered = not is_refusal(response.text)
+    citations = extract_citations(response.text, hits) if answered else []
+    issues = verify(response.text, hits, [c.number for c in citations]) if answered else []
 
     return Answer(
         question=question,
         text=response.text,
-        answered=not is_refusal(response.text),
-        citations=extract_citations(response.text, hits),
+        answered=answered,
+        citations=citations,
         retrieved=hits,
         prompt_version=version,
         model=used_model,
-        timings={"retrieval_s": retrieval_s, "generation_s": response.latency_s, "total_s": total_s},
+        timings={
+            "retrieval_s": retrieval_s,
+            "generation_s": response.latency_s,
+            "total_s": time.perf_counter() - started,
+        },
         prompt_tokens=response.prompt_tokens,
         output_tokens=response.output_tokens,
         superseded=superseded,
+        evidence=evidence_level(answered, issues, citations),
+        issues=issues,
+        guard=guard,
     )
