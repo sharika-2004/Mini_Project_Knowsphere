@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_device: str = "cpu"
+    rerank_model: str = "BAAI/bge-reranker-base"
 
     chroma_dir: str = "chroma_db"
     log_db: str = "logs/knowsphere.db"
@@ -25,7 +26,7 @@ class Settings(BaseSettings):
     final_k: int = 5
 
     prompt_version: str = "v1"
-    min_relevance: float = 0.5
+    min_rerank: float = 0.1
 
 
 settings = Settings()

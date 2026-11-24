@@ -5,7 +5,8 @@ from pathlib import Path
 
 from app.config import settings
 from app.llm.client import generate
-from app.retrieval.store import search
+from app.retrieval.hybrid import retrieve
+from app.retrieval.versioning import apply_version_policy
 
 NO_ANSWER = "I couldn't find this in the documents."
 
@@ -32,6 +33,7 @@ class Answer:
     timings: dict = field(default_factory=dict)
     prompt_tokens: int = 0
     output_tokens: int = 0
+    superseded: list[str] = field(default_factory=list)
 
 
 def load_prompt(version: str) -> str:
@@ -73,7 +75,8 @@ def ask(question: str, model: str | None = None, prompt_version: str | None = No
     version = prompt_version or settings.prompt_version
     used_model = model or settings.ollama_model
 
-    hits = [hit for hit in search(question) if hit["score"] >= settings.min_relevance]
+    ranked = [hit for hit in retrieve(question) if hit["rerank_score"] >= settings.min_rerank]
+    hits, superseded = apply_version_policy(ranked, question)
     hits = hits[: settings.final_k]
     retrieval_s = time.perf_counter() - started
 
@@ -87,6 +90,7 @@ def ask(question: str, model: str | None = None, prompt_version: str | None = No
             prompt_version=version,
             model=used_model,
             timings={"retrieval_s": retrieval_s, "generation_s": 0.0, "total_s": retrieval_s},
+            superseded=superseded,
         )
 
     prompt = f"Context:\n{build_context(hits)}\n\nQuestion: {question}"
@@ -104,4 +108,5 @@ def ask(question: str, model: str | None = None, prompt_version: str | None = No
         timings={"retrieval_s": retrieval_s, "generation_s": response.latency_s, "total_s": total_s},
         prompt_tokens=response.prompt_tokens,
         output_tokens=response.output_tokens,
+        superseded=superseded,
     )

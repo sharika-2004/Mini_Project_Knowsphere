@@ -13,6 +13,8 @@ print(result.text)
 print()
 for c in result.citations:
     print(f"[{c.number}] {c.source} | {c.section} | score {c.score:.2f}")
+if result.superseded:
+    print("older versions ignored:", ", ".join(result.superseded))
 print()
 print("answered:", result.answered, "| model:", result.model, "| prompt:", result.prompt_version)
 print({k: round(v, 2) for k, v in result.timings.items()}, "tokens:", result.prompt_tokens, "->", result.output_tokens)
