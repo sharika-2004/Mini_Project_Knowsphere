@@ -1,4 +1,4 @@
-﻿import json
+import json
 import re
 
 from app.guardrails.access import allowed_levels, level_of
@@ -147,6 +147,21 @@ def _groups(role: str) -> dict:
     return {name: versions for name, versions in groups.items() if len(versions) >= 2}
 
 
+def _new_section(section: str, text: str, old_text: str) -> dict | None:
+    heading = _stems(section)
+    if not heading:
+        return None
+    present = len(heading & _stems(old_text)) / len(heading)
+    if present > 0.5:
+        return None
+    name = re.sub(r"^\d+[.)]\s*", "", section).strip()
+    flat = re.sub(r"\s+", " ", text).strip()
+    summary = " ".join(re.split(r"(?<=[.!?])\s+", flat)[:2])[:300]
+    if not name or not summary:
+        return None
+    return {"topic": f"New section: {name}", "old": "Not mentioned", "new": summary}
+
+
 def _try_compare(question: str, role: str, model: str | None) -> dict | None:
     if not COMPARE.search(question):
         return None
@@ -190,7 +205,10 @@ def _try_compare(question: str, role: str, model: str | None) -> dict | None:
             else:
                 dropped += 1
         if not kept:
-            continue
+            addition = _new_section(section, text, old_text)
+            if addition is None:
+                continue
+            kept = [(addition, True)]
         citations.append(
             {"number": len(citations) + 1, "source": new_source, "section": section,
              "page": page, "excerpt": text[:300], "score": 1.0}
