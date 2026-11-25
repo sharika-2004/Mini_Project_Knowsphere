@@ -10,6 +10,7 @@ from app.guardrails.verify import evidence_level, verify
 from app.llm.client import generate
 from app.retrieval.hybrid import retrieve
 from app.retrieval.versioning import apply_version_policy
+from app.structured.engine import try_structured
 
 NO_ANSWER = "I couldn't find this in the documents."
 BLOCKED = "I can't help with that request."
@@ -41,6 +42,8 @@ class Answer:
     evidence: str = "insufficient"
     issues: list[str] = field(default_factory=list)
     guard: dict = field(default_factory=dict)
+    mode: str = "rag"
+    structured: dict = field(default_factory=dict)
 
 
 def load_prompt(version: str) -> str:
@@ -111,6 +114,29 @@ def ask(
     if len(question) > 1000 or is_injection(question):
         guard["input_blocked"] = True
         return _refusal(question, BLOCKED, version, used_model, started, 0.0, guard)
+
+    structured = try_structured(question, role, model)
+    if structured is not None:
+        return Answer(
+            question=question,
+            text=structured["text"],
+            answered=True,
+            citations=[
+                Citation(1, structured["source"], structured["label"], 0, structured["explanation"], 1.0)
+            ],
+            retrieved=[],
+            prompt_version="structured",
+            model=used_model,
+            timings={
+                "retrieval_s": 0.0,
+                "generation_s": structured["planning_s"],
+                "total_s": time.perf_counter() - started,
+            },
+            evidence="strong",
+            guard=guard,
+            mode="structured",
+            structured=structured,
+        )
 
     ranked = [hit for hit in retrieve(question) if hit["rerank_score"] >= settings.min_rerank]
     ranked, guard["withheld_for_access"] = filter_hits(ranked, role)

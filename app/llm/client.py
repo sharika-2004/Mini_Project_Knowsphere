@@ -21,13 +21,14 @@ def generate(
     system: str | None = None,
     temperature: float = 0.1,
     model: str | None = None,
+    json_mode: bool = False,
 ) -> LLMResponse:
     if settings.llm_backend == "ollama":
-        return _ollama(prompt, system, temperature, model)
+        return _ollama(prompt, system, temperature, model, json_mode)
     raise LLMError(f"Unknown LLM backend: {settings.llm_backend}")
 
 
-def _ollama(prompt, system, temperature, model) -> LLMResponse:
+def _ollama(prompt, system, temperature, model, json_mode) -> LLMResponse:
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
@@ -42,6 +43,8 @@ def _ollama(prompt, system, temperature, model) -> LLMResponse:
             "num_ctx": settings.ollama_num_ctx,
         },
     }
+    if json_mode:
+        payload["format"] = "json"
 
     try:
         response = httpx.post(

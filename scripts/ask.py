@@ -21,7 +21,9 @@ for c in result.citations:
 if result.superseded:
     print("older versions ignored:", ", ".join(result.superseded))
 print()
-print("evidence:", result.evidence)
+print("mode:", result.mode, "| evidence:", result.evidence)
+if result.mode == "structured":
+    print("plan:", result.structured["plan"])
 for issue in result.issues:
     print("  issue:", issue)
 print("guard:", result.guard)
