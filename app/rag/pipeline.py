@@ -8,6 +8,7 @@ from app.guardrails.access import filter_hits
 from app.guardrails.injection import is_injection, sanitize
 from app.guardrails.verify import evidence_level, verify
 from app.llm.client import generate
+from app.rag.compare import try_compare
 from app.retrieval.hybrid import retrieve
 from app.retrieval.versioning import apply_version_policy
 from app.structured.engine import try_structured
@@ -136,6 +137,27 @@ def ask(
             guard=guard,
             mode="structured",
             structured=structured,
+        )
+
+    comparison = try_compare(question, role, model)
+    if comparison is not None:
+        return Answer(
+            question=question,
+            text=comparison["text"],
+            answered=comparison["answered"],
+            citations=[Citation(**item) for item in comparison["citations"]],
+            retrieved=[],
+            prompt_version="compare",
+            model=used_model,
+            timings={
+                "retrieval_s": 0.0,
+                "generation_s": comparison["generation_s"],
+                "total_s": time.perf_counter() - started,
+            },
+            evidence=comparison["evidence"],
+            issues=comparison["issues"],
+            guard=guard,
+            mode="compare",
         )
 
     ranked = [hit for hit in retrieve(question) if hit["rerank_score"] >= settings.min_rerank]
