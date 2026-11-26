@@ -1,7 +1,8 @@
-﻿import re
+import re
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 MARKER = re.compile(r"\[\d+\]")
+LIST_NUMBER = re.compile(r"^\s*\d+[.)]\s+", re.M)
 
 
 def _numbers(text: str) -> set[str]:
@@ -13,7 +14,7 @@ def verify(text: str, hits: list[dict], cited_numbers: list[int]) -> list[str]:
         return ["the answer has no valid citations"]
     cited = [hits[number - 1] for number in cited_numbers]
     haystack = " ".join(f"{hit['source']} {hit['section']} {hit['text']}" for hit in cited)
-    unsupported = _numbers(MARKER.sub("", text)) - _numbers(haystack)
+    unsupported = _numbers(LIST_NUMBER.sub("", MARKER.sub("", text))) - _numbers(haystack)
     return [f"number {value} is not in the cited passages" for value in sorted(unsupported)]
 
 
