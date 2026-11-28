@@ -1,4 +1,4 @@
-﻿from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     prompt_version: str = "v1"
     min_rerank: float = 0.1
+
+    api_url: str = "http://localhost:8000"
+    max_upload_mb: int = 10
 
 
 settings = Settings()
