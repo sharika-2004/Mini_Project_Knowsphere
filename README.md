@@ -15,7 +15,7 @@ It runs on a local language model, so document text never leaves the machine.
 | RAG pipeline | Keyword (BM25) plus vector search, merged and reranked with `bge-reranker-base`, then a grounded answer from the local model. |
 | API and lightweight application | FastAPI backend (11 endpoints) and a Streamlit app with four sections. |
 | Citation grounding | Answers carry numbered citations. Code maps each number back to the real file, section and excerpt, and checks that every number in the answer appears in the cited text. |
-| Prompt optimisation | Three versioned prompts scored on the same 48 questions. |
+| Prompt optimisation | Four versioned prompts scored on the same 48 questions. |
 | Automated evaluation | A 48-question benchmark with Recall@k, MRR, citation correctness, numeric faithfulness, change recall, latency and an optional model judge. |
 | Guardrails | Injection blocking, removal of hidden instructions from documents, role-based access control, refusals when evidence is missing, and an answer check. |
 | Observability | SQLite log of every query with per-stage timings, token counts, evidence level, guard results, errors and user feedback. Emails and phone numbers are masked before storage. |
@@ -58,11 +58,12 @@ Language model: Qwen2.5 3B by default (7B optional) through Ollama. Embeddings a
 | 3b-v1 | qwen2.5:3b | v1 | 23/48 | 68% | 61% | 100% | 88% | 91% | 4.5 s |
 | 3b-v2 | qwen2.5:3b | v2 | 48/48 | 100% | 100% | 100% | 88% | 100% | 4.7 s |
 | 3b-v3 | qwen2.5:3b | v3 | 46/48 | 95% | 94% | 100% | 88% | 100% | 4.8 s |
+| 3b-v4 | qwen2.5:3b | v4 | 47/48 | 97% | 97% | 100% | 88% | 100% | 4.6 s |
 | 7b-v2 | qwen2.5:7b | v2 | 47/48 | 97% | 97% | 100% | 100% | 100% | 5.3 s |
 
 What the numbers show:
 
-- **The prompt mattered more than the model.** Retrieval was perfect in every run, yet prompt v1 failed 25 questions because the model often answered with only a citation marker. Prompt v2 fixed that. The longer prompt v3 did slightly worse, so v2 is the default.
+- **The prompt mattered more than the model.** Retrieval was perfect in every run, yet prompt v1 failed 25 questions because the model often answered with only a citation marker. Prompt v2 fixed that. The longer prompts v3 and v4 did slightly worse, so v2 is the default.
 - **3B with prompt v2 matches 7B** on this benchmark and is faster. 7B found all eight known policy changes, while 3B misses the notice-period change.
 - **The checks caught real mistakes.** A wrong citation (the right number cited to the 2025 PDF) and a reversed date comparison were both found by the benchmark and fixed in code.
 
@@ -112,7 +113,7 @@ app/evaluation/ metrics and benchmark runner
 app/observability/ SQLite logging
 app/api/ FastAPI backend
 ui/ Streamlit app
-prompts/ versioned prompts (v1, v2, v3)
+prompts/ versioned prompts (v1 to v4)
 data/sample_docs/ synthetic demo documents
 data/benchmark/ questions and saved results
 scripts/ indexing, evaluation and helper scripts
@@ -139,7 +140,7 @@ tests/ automated tests
 - The benchmark is small (48 questions) and written by the author. A full pass shows the system meets its own tests, not that it is 100% accurate.
 - Roles are chosen in the interface for the demo. A real deployment would take them from company login.
 - Scanned PDFs are not supported (no OCR).
-- The 3B model can give incomplete answers to table-style questions, for example naming one grade's leave instead of all three. The answer check confirms numbers match the cited text, not that the answer is complete.
+- The 3B model can give incomplete answers to table-style questions, for example naming one grade's leave instead of all three. The answer check confirms numbers match the cited text, not that the answer is complete. A fourth prompt written to fix this gave the same answer, so wording alone does not fix it.
 - Comparison finds changed values and new sections, not removed ones.
 - Version detection depends on a year in the file name, and date handling covers year-level phrases such as "after 2023".
 - The evidence label comes from retrieval and citation checks. It is not a probability that the answer is correct.
