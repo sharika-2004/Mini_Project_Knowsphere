@@ -129,6 +129,10 @@ data/benchmark/ questions and saved results
 scripts/ indexing, evaluation and helper scripts
 tests/ automated tests
 
+## Demo
+
+[▶ Watch KnowSphere AI Demo Video](https://drive.google.com/file/d/1fu3uVDqp675Fc8mDkkUzyXr57x5SZXn5/view)
+
 ## Design decisions
 
 - **Chunking:** 1000 characters with 150 overlap, split on lines and sentences so table rows and sentences are never cut. Text files are split on headings so each topic gets its own chunk and citation.
