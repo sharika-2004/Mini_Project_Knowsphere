@@ -103,6 +103,16 @@ python -m scripts.compare_runs
 
 Configuration lives in `.env` (see `.env.example`): model, prompt version, chunk size, retrieval depth and relevance threshold.
 
+## Run with Docker
+
+Install Ollama on the host and pull the model (`ollama pull qwen2.5:3b`), then:
+
+```powershell
+docker compose up --build -d
+```
+
+This starts the API (http://localhost:8000/docs) and the app (http://localhost:8501). The language model stays on the host and the containers reach it through `host.docker.internal`. The first start downloads about 1.3 GB of embedding and reranker models into a Docker volume. If the app shows the language model as down, set `OLLAMA_HOST=0.0.0.0` and restart Ollama. Stop everything with `docker compose down`.
+
 ## Project structure
 app/ingestion/ loaders and chunking
 app/retrieval/ embeddings, ChromaDB store, hybrid search, reranker, version policy

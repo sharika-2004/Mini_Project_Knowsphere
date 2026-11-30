@@ -1,0 +1,42 @@
+services:
+  api:
+    build: .
+    image: knowsphere:latest
+    command: sh -c "python -m scripts.index_docs && uvicorn app.api.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen2.5:3b
+      PROMPT_VERSION: v2
+      TOP_K: "10"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma:/app/chroma_db
+      - logs:/app/logs
+      - uploads:/app/data/uploads
+      - hf_cache:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 60
+      start_period: 120s
+  ui:
+    build: .
+    image: knowsphere:latest
+    command: streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  chroma:
+  logs:
+  uploads:
+  hf_cache:
